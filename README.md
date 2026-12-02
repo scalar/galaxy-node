@@ -12,11 +12,14 @@ The full API of this library can be found in [api.md](./api.md).
 - [Usage](#usage)
 - [API Reference](./api.md)
 - [Authentication](#authentication)
+- [File uploads](#file-uploads)
 - [Errors](#errors)
 - [Client Options](#client-options)
 - [Request Options](#request-options)
 - [Retries and Timeouts](#retries-and-timeouts)
 - [Webhooks](#webhooks)
+- [Raw responses](#raw-responses)
+- [Undocumented requests](#undocumented-requests)
 - [Helpers](#helpers)
 - [Logging](#logging)
 - [Requirements](#requirements)
@@ -79,6 +82,14 @@ Declared schemes:
 - `apiKeyCookie` API key in cookie `api_key`
 - `oAuth2` OAuth2/OpenID Connect
 - `openIdConnect` OAuth2/OpenID Connect
+
+<br />
+
+## File uploads
+
+A file parameter is typed `Uploadable`: a `File`, a `Blob`, a fetch `Response`, or a Node.js `fs.ReadStream` such as `fs.createReadStream(path)`.
+
+For anything else — a `Buffer`, a `Uint8Array`, an `ArrayBuffer` or an async iterable of chunks — `await toFile(contents, name)` from `@scalar/galaxy-node` wraps it in a `File` with the name the part is sent under.
 
 <br />
 
@@ -188,7 +199,29 @@ try {
 }
 ```
 
-The guard matches the SDK's class and its subclasses, and the `standardwebhooks` class of the same name from any copy of that library, in every runtime. A handler that still imports that class from `standardwebhooks` keeps matching the SDK's refusals with `instanceof` on Node and Bun when the application loads `standardwebhooks` from its own `node_modules`, and in a Jest test that loads it with Jest's default CommonJS modules. It does not match where the library is bundled into the application, or in a browser, an edge runtime, or an ES module application on a Node release without `process.getBuiltinModule` (before 20.16, any 21, or 22 before 22.3). Use the guard there, and in Jest tests that run as ES modules.
+The guard needs no setup: it matches the SDK's class and its subclasses, and the `standardwebhooks` class of the same name from any copy of that library, in every runtime. `WebhookVerificationError` extends `Error`, not the SDK's base error class, so a handler that catches the SDK's API errors does not also catch a forged or stale delivery.
+
+A handler that still imports `WebhookVerificationError` from `standardwebhooks` and checks `instanceof` against it matches the SDK's refusals as follows:
+
+| Where the handler runs | `instanceof` against the `standardwebhooks` class |
+| --- | --- |
+| Node or Bun, loading `standardwebhooks` from the application's `node_modules` (CommonJS or ES modules) | Matches on its own |
+| A Jest test with Jest's default CommonJS modules | Matches on its own |
+| An application bundled with webpack, esbuild or Vite | Needs `registerWebhookErrorClass` |
+| A browser | Needs `registerWebhookErrorClass` |
+| An edge runtime | Needs `registerWebhookErrorClass` |
+| A Jest test that runs as ES modules | Needs `registerWebhookErrorClass` |
+
+Register the class your application imports once, at startup, and `instanceof` matches everywhere:
+
+```ts
+import { WebhookVerificationError } from 'standardwebhooks';
+import { registerWebhookErrorClass } from '@scalar/galaxy-node';
+
+registerWebhookErrorClass(WebhookVerificationError);
+```
+
+Registering is safe to repeat, and it only adds the SDK's refusals to what the class matches.
 
 The same resource also has:
 
@@ -197,9 +230,41 @@ The same resource also has:
 
 <br />
 
+## Raw responses
+
+Chain `.withResponse()` onto a call to get the parsed value together with the fetch `Response` it came from:
+
+```ts
+const { data: planet, response: httpResponse } = await client.planets
+  .list({
+    limit: 10,
+    offset: 0,
+  })
+  .withResponse();
+console.log(httpResponse.status, httpResponse.headers);
+```
+
+`.asResponse()` returns the `Response` without reading its body, so you can read it yourself, for example as a stream. The request timeout stops applying once it resolves, so a slow body is read at your own pace.
+
+<br />
+
+## Undocumented requests
+
+For an endpoint the SDK has no method for, call the client’s `get`, `post`, `put`, `patch` or `delete` with a path relative to the base URL and a request options object (`body`, `query`, `headers` and the rest). These calls go through the client’s authentication, retries and timeouts:
+
+```ts
+const result = await client.post<{ id: string }>('/undocumented/endpoint', {
+  body: { name: 'value' },
+  query: { dry_run: true },
+});
+```
+
+The type argument names what the response body is parsed as; the SDK does not check it.
+
+<br />
+
 ## Helpers
 
-- Use `.withResponse()` on any request to inspect both parsed data and the raw `Response` object.
 - Every operation returns an `APIPromise`, so you can `await` it directly or chain `.withResponse()`.
 
 <br />

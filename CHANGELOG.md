@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.4.1](https://github.com/scalar/galaxy-node/compare/v0.4.0...v0.4.1) (2026-12-03)
+
+
+### Chores
+
+* **api:** regenerate SDK ([a26d87f](https://github.com/scalar/galaxy-node/commit/a26d87fe884d252a0d3c5635f6b0d314c6fecb05))
+* **api:** update generated SDK content ([cf14b21](https://github.com/scalar/galaxy-node/commit/cf14b21a43e0e71a36e11a21938a1ed9c444b271))
+* **api:** update generated SDK content ([7ad6604](https://github.com/scalar/galaxy-node/commit/7ad6604078371b1c414518579c1e8fefc46e5bad))
+* **api:** update generated SDK content ([95c8f0f](https://github.com/scalar/galaxy-node/commit/95c8f0fe9e4de02cf525ca7be657ba6f02d72b43))
+
 ## [0.4.0](https://github.com/scalar/galaxy-node/compare/v0.3.3...v0.4.0) (2026-11-25)
 
 
